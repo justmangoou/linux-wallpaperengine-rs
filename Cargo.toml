@@ -22,44 +22,49 @@ we-script = { path = "crates/we-script" }
 we-shader = { path = "crates/we-shader" }
 we-video = { path = "crates/we-video" }
 
-anyhow = "1"
+anyhow = "1.0"
 ash = "0.38"
-attohttpc = { version = "0.28", default-features = false, features = ["tls-rustls-webpki-roots"] }
-clap = { version = "4", features = ["derive"] }
-dirs = "6"
+clap = { version = "4.6", features = ["derive"] }
+dirs = "7.0"
 env_logger = "0.11"
 fontdue = "0.9"
-glam = "0.29"
+futures-core = "0.3"
+glam = "0.34"
 gpu-allocator = { version = "0.28", default-features = false, features = ["vulkan", "std"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 image-compare = "0.5"
 libc = "0.2"
-libpulse-binding = "2"
-libpulse-simple-binding = "2"
+libpulse-binding = "2.30"
+libpulse-simple-binding = "2.29"
 log = "0.4"
-lz4_flex = "0.11"
+lz4_flex = { version = "0.14", default-features = false, features = ["std", "safe-decode", "checked-decode"] }
 noise = { version = "0.9", default-features = false }
-percent-encoding = "2"
-procfs = { version = "0.17", default-features = false }
-rand = { version = "0.8", features = ["small_rng"] }
-realfft = "3"
-rubato = "5"
-regex = "1"
-rquickjs = { version = "0.9", features = ["loader"] }
-rustix = { version = "1", features = ["event"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+percent-encoding = "2.3"
+procfs = { version = "0.18", default-features = false }
+rand = { version = "0.10", default-features = false, features = ["std", "thread_rng"] }
+realfft = "3.5"
+rubato = "5.1"
+# `unicode-perl` is for `\w`, `\s` and `\b`; the other Unicode tables are not needed
+regex = { version = "1.13", default-features = false, features = ["std", "perf", "unicode-perl"] }
+rquickjs = "0.15"
+rustix = { version = "1.1", features = ["event", "time"] }
+# only to give ureq `ring`: its default, AWS-LC, is a large C library to compile
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
 shaderc = "0.10"
-smithay-client-toolkit = "0.19"
-symphonia = { version = "0.5", default-features = false, features = ["aac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
-thiserror = "2"
-wayland-backend = { version = "0.3", features = ["client_system"] }
-wide = "1"
-zbus = "5"
+# without calloop and xkbcommon, which are for event loops and keyboards; `system` gives the raw Wayland pointers
+smithay-client-toolkit = { version = "0.21", default-features = false, features = ["system"] }
+symphonia = { version = "0.6", default-features = false, features = ["aac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
+thiserror = "2.0"
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+wide = "1.8"
+zbus = { version = "6.8", default-features = false, features = ["default-rt", "proxy"] }
 
 [profile.release]
 opt-level = 3
-lto = "fat"
+# "thin" builds in half the time of "fat" and renders just as fast
+lto = "thin"
 codegen-units = 1
 panic = "abort"
 strip = "symbols"

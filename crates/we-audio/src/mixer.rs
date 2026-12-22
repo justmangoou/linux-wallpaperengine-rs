@@ -1,7 +1,7 @@
 //! The mixer: sums every playing sound into one stereo stream. Pure logic, no audio device, so it can be tested.
 
 use crate::decode::{Data, Source};
-use rand::{rngs::SmallRng, Rng, SeedableRng};
+use rand::{rngs::SmallRng, RngExt, SeedableRng};
 use std::collections::HashMap;
 
 /// Output sample rate. Most Wallpaper Engine sounds are 44.1 kHz, so most need no resampling.
@@ -120,7 +120,7 @@ impl Voice {
 fn random_wait(rng: &mut SmallRng, min: f32, max: f32) -> f32 {
     let (a, b) = (min.max(0.0), max.max(min).max(0.0));
     if b > a {
-        rng.gen_range(a..b)
+        rng.random_range(a..b)
     } else {
         a
     }

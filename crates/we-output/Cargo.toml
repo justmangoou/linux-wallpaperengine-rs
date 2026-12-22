@@ -13,5 +13,4 @@ ash.workspace = true
 anyhow.workspace = true
 log.workspace = true
 smithay-client-toolkit.workspace = true
-wayland-backend.workspace = true
 rustix.workspace = true

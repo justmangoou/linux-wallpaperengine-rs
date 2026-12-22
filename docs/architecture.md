@@ -183,11 +183,12 @@ it finds one, auto-mute fades the master volume to zero. Our own streams are rec
 `we-media` follows media players over the session bus with `zbus`, which is pure Rust and needs no libdbus. One thread
 starts when the first wallpaper wants media. It rereads the players when a signal arrives, then once a second while a
 track plays so the position stays current, and rarely otherwise. It prefers a playing player over a paused one, and
-publishes state, title, artist, album, position and the cover. A `file://` cover is read from disk. An `http(s)://` one, which is what Spotify and web players give, is downloaded
-once per track with `attohttpc` (8 s timeout, 16 MB limit). I picked it after trying `ureq` with rustls, `ureq` with
-OpenSSL, `minreq` and `attohttpc` on the same image: `ureq` needed 5 to 10 MB while downloading, `minreq` and `attohttpc`
-about 2.5 MB, and `minreq` is stuck on an old rustls. Nothing is loaded unless a cover URL is actually fetched. A
-wallpaper wants media when a script defines one of the `media…Changed` callbacks or a shader samples
+publishes state, title, artist, album, position and the cover. A `file://` cover is read from disk. An `http(s)://`
+one, which is what Spotify and web players give, is downloaded once per track with `ureq` (8 s timeout, 16 MB limit).
+Its TLS uses `ring`, not the default AWS-LC, which takes much longer to compile and adds 2 MB to the program. A
+download needs about 2.5 MB of memory. `attohttpc` needs the same, but its version 0.32 with `ring` trusts no
+certificate at all, so every https cover fails. Nothing is loaded unless a cover URL is actually
+fetched. A wallpaper wants media when a script defines one of the `media…Changed` callbacks or a shader samples
 `$mediaThumbnail`. The thumbnail texture is replaced when the cover changes. The first cover has no predecessor, so
 the cross-fade simply shows the same picture twice.
 

@@ -10,9 +10,8 @@ pub use swapchain::{blit, Swapchain};
 
 use anyhow::{anyhow, Result};
 use smithay_client_toolkit::{
-    compositor::{CompositorHandler, CompositorState},
-    delegate_compositor, delegate_layer, delegate_output, delegate_pointer, delegate_registry, delegate_seat, delegate_xdg_shell,
-    delegate_xdg_window,
+    compositor::{CompositorHandler, CompositorState, FrameCallbackData},
+    delegate_dispatch2, delegate_registry,
     output::{OutputHandler, OutputState},
     reexports::{
         client::{
@@ -418,14 +417,8 @@ impl ProvidesRegistryState for App {
     registry_handlers![OutputState, SeatState];
 }
 
-delegate_compositor!(App);
-delegate_output!(App);
-delegate_xdg_shell!(App);
-delegate_xdg_window!(App);
-delegate_layer!(App);
 delegate_registry!(App);
-delegate_seat!(App);
-delegate_pointer!(App);
+delegate_dispatch2!(App);
 
 impl SeatHandler for App {
     fn seat_state(&mut self) -> &mut SeatState {
@@ -688,7 +681,7 @@ pub fn run<'c>(
             }
             l.next = now.max(l.next) + l.interval;
             s.ready = false;
-            s.surface.frame(&qh, s.surface.clone());
+            s.surface.frame(&qh, FrameCallbackData(s.surface.clone()));
             let t = (now - l.start - l.paused_total).as_secs_f32();
             let keep_going = (l.paint.as_mut().unwrap())(t, &mut l.sc, &mut s.pointer);
             match keep_going {

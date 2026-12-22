@@ -7,8 +7,14 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-attohttpc.workspace = true
+futures-core.workspace = true
 image.workspace = true
 log.workspace = true
 percent-encoding.workspace = true
+rustls.workspace = true
+ureq.workspace = true
 zbus.workspace = true
+
+[dev-dependencies]
+# the mock player in examples/ serves an interface
+zbus = { workspace = true, features = ["service"] }

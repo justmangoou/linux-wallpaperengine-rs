@@ -4,6 +4,7 @@ use super::*;
 use crate::particles::{model_matrix, Link, ParticlePlan};
 use crate::rope::{self, RopeParams, RopePoint, TrailParams, Trails, ROPE_FLOATS};
 use crate::uniforms::U;
+use glam::camera::rh::{proj::opengl, view::look_at_mat4};
 use glam::{Vec3, Vec4};
 use we_particles::{Drive, RendererKind, SpriteSheet, System};
 use we_scene::Value;
@@ -373,8 +374,8 @@ impl<'c> Renderer<'c> {
         let model = Mat4::from_translation(self.parallax.particle_offset(pp.parallax_depth)) * model_matrix(pp);
         let view_projection = if pp.perspective {
             let (w, h) = (self.plan.width as f32, self.plan.height as f32);
-            Mat4::perspective_rh_gl(PERSPECTIVE_FOV_DEGREES.to_radians(), w / h, 0.01, 10_000.0)
-                * Mat4::look_at_rh(Vec3::new(0.0, 0.0, PERSPECTIVE_EYE_Z), Vec3::ZERO, Vec3::Y)
+            opengl::perspective(PERSPECTIVE_FOV_DEGREES.to_radians(), w / h, 0.01, 10_000.0)
+                * look_at_mat4(Vec3::new(0.0, 0.0, PERSPECTIVE_EYE_Z), Vec3::ZERO, Vec3::Y)
         } else {
             self.plan.view_projection
         };

@@ -131,7 +131,7 @@ impl Rotation {
     pub fn new(def: Definition) -> Self {
         let mut order: Vec<usize> = (0..def.items.len()).collect();
         if def.random {
-            order.shuffle(&mut rand::thread_rng());
+            order.shuffle(&mut rand::rng());
         }
         let pos = order.iter().position(|&i| i == 0).unwrap_or(0);
         Self { def, order, pos, failed: HashSet::new(), elapsed: 0.0 }
@@ -158,7 +158,7 @@ impl Rotation {
         for _ in 0..n {
             pos = (pos + 1) % n;
             if pos == 0 && self.def.random {
-                self.order.shuffle(&mut rand::thread_rng());
+                self.order.shuffle(&mut rand::rng());
             }
             if !self.failed.contains(&self.order[pos]) {
                 self.pos = pos;

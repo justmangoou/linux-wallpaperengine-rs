@@ -6,13 +6,18 @@
 //! appearing or leaving) and, while a track plays, once a second for its position; it works only while somebody holds
 //! a [`Watcher`] and stays idle without a session bus. Covers load from `file://` URLs (as in upstream) and from `http(s)://`
 //! ones (Spotify and web players), fetched once per track by that thread.
+//!
+//! zbus is async only. Both threads here have nothing else to do, so each drives its own connection with
+//! `zbus::block_on`.
 
+use futures_core::Stream;
 use std::collections::HashMap;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
-use zbus::blocking::{fdo::DBusProxy, Connection, Proxy};
-use zbus::zvariant::OwnedValue;
+use zbus::proxy::{self, CacheProperties};
+use zbus::{fdo::DBusProxy, Connection, OwnedVariant, Proxy};
 
 /// Playback state of the current player.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -180,7 +185,7 @@ fn poll_loop(sh: Arc<Shared>) {
             continue;
         }
         if conn.is_none() {
-            match Connection::session() {
+            match zbus::block_on(Connection::session()) {
                 Ok(c) => {
                     conn = Some(c);
                     warned = false;
@@ -202,7 +207,7 @@ fn poll_loop(sh: Arc<Shared>) {
             }
         }
         let c = conn.as_ref().unwrap();
-        match read_player(c) {
+        match zbus::block_on(read_player(c)) {
             Ok(info) => publish(&sh, info, &mut art),
             Err(_) => conn = None,
         }
@@ -219,41 +224,39 @@ fn poll_loop(sh: Arc<Shared>) {
 
 /// Wake the reader thread on every signal that can change what is playing.
 fn listen(sh: Arc<Shared>) {
-    let run = || -> zbus::Result<()> {
-        use zbus::{message::Type, MatchRule};
-        let conn = Connection::session()?;
-        let bus = DBusProxy::new(&conn)?;
-        bus.add_match_rule(
-            MatchRule::builder()
-                .msg_type(Type::Signal)
-                .interface("org.freedesktop.DBus.Properties")?
-                .member("PropertiesChanged")?
-                .path("/org/mpris/MediaPlayer2")?
-                .build(),
-        )?;
-        bus.add_match_rule(MatchRule::builder().msg_type(Type::Signal).interface(PLAYER)?.member("Seeked")?.build())?;
-        bus.add_match_rule(
-            MatchRule::builder()
-                .msg_type(Type::Signal)
-                .sender("org.freedesktop.DBus")?
-                .interface("org.freedesktop.DBus")?
-                .member("NameOwnerChanged")?
-                .arg0ns("org.mpris.MediaPlayer2")?
-                .build(),
-        )?;
-        sh.listening.store(true, Ordering::Relaxed);
-        for msg in zbus::blocking::MessageIterator::from(conn) {
-            if sh.stop.load(Ordering::Relaxed) || msg.is_err() {
-                break;
-            }
-            sh.poke();
-        }
-        Ok(())
-    };
-    if let Err(e) = run() {
+    if let Err(e) = zbus::block_on(forward_signals(&sh)) {
         log::warn!("cannot listen for media changes, polling instead: {e}");
     }
     sh.listening.store(false, Ordering::Relaxed);
+}
+
+/// Subscribe to the players' signals and poke the reader thread for each one, until the bus goes away.
+async fn forward_signals(sh: &Shared) -> zbus::Result<()> {
+    use zbus::{message::Type, MatchRule, MessageStream};
+    let conn = Connection::session().await?;
+    let bus = DBusProxy::new(&conn).await?;
+    let signal = || MatchRule::builder().msg_type(Type::Signal);
+    let rules = [
+        signal().interface("org.freedesktop.DBus.Properties").member("PropertiesChanged").path("/org/mpris/MediaPlayer2"),
+        signal().interface(PLAYER).member("Seeked"),
+        signal()
+            .sender("org.freedesktop.DBus")
+            .interface("org.freedesktop.DBus")
+            .member("NameOwnerChanged")
+            .arg0ns("org.mpris.MediaPlayer2"),
+    ];
+    for rule in rules {
+        bus.add_match_rule(rule.build()?).await?;
+    }
+    sh.listening.store(true, Ordering::Relaxed);
+    let mut messages = MessageStream::from(conn);
+    while let Some(Ok(_)) = std::future::poll_fn(|cx| Pin::new(&mut messages).poll_next(cx)).await {
+        if sh.stop.load(Ordering::Relaxed) {
+            break;
+        }
+        sh.poke();
+    }
+    Ok(())
 }
 
 fn publish(sh: &Shared, info: Info, art: &mut Option<String>) {
@@ -281,12 +284,20 @@ fn publish(sh: &Shared, info: Info, art: &mut Option<String>) {
 }
 
 /// The best player: one that plays, else one that is paused, else any.
-fn read_player(c: &Connection) -> zbus::Result<Info> {
-    let names = DBusProxy::new(c)?.list_names()?;
+async fn read_player(c: &Connection) -> zbus::Result<Info> {
+    let names = DBusProxy::new(c).await?.list_names().await?;
     let mut best: Option<(u8, Info)> = None;
     for n in names.iter().filter(|n| n.starts_with("org.mpris.MediaPlayer2.")) {
-        let Ok(p) = Proxy::new(c, n.as_str(), "/org/mpris/MediaPlayer2", PLAYER) else { continue };
-        let Ok(status) = p.get_property::<String>("PlaybackStatus") else { continue };
+        // no cache: it lives on signals, and nobody drives this connection between two reads
+        let player = proxy::Builder::<Proxy>::new(c)
+            .destination(n.as_str())
+            .path("/org/mpris/MediaPlayer2")
+            .interface(PLAYER)
+            .cache_properties(CacheProperties::No)
+            .build()
+            .await;
+        let Ok(player) = player else { continue };
+        let Ok(status) = player.get_property::<String>("PlaybackStatus").await else { continue };
         let state = match status.as_str() {
             "Playing" => State::Playing,
             "Paused" => State::Paused,
@@ -300,7 +311,7 @@ fn read_player(c: &Connection) -> zbus::Result<Info> {
         if best.as_ref().is_some_and(|(r, _)| *r <= rank) {
             continue;
         }
-        let md: HashMap<String, OwnedValue> = p.get_property("Metadata").unwrap_or_default();
+        let md: HashMap<String, OwnedVariant> = player.get_property("Metadata").await.unwrap_or_default();
         let text = |k: &str| md.get(k).and_then(|v| <&str>::try_from(v).ok()).unwrap_or_default().to_string();
         let artist = md
             .get("xesam:artist")
@@ -308,7 +319,7 @@ fn read_player(c: &Connection) -> zbus::Result<Info> {
             .map(|a| a.join(", "))
             .or_else(|| md.get("xesam:artist").and_then(|v| <&str>::try_from(v).ok()).map(str::to_string))
             .unwrap_or_default();
-        let micros = |v: &OwnedValue| i64::try_from(v).ok().or_else(|| u64::try_from(v).ok().map(|x| x as i64));
+        let micros = |v: &OwnedVariant| i64::try_from(v).ok().or_else(|| u64::try_from(v).ok().map(|x| x as i64));
         let info = Info {
             state,
             title: text("xesam:title"),
@@ -316,7 +327,7 @@ fn read_player(c: &Connection) -> zbus::Result<Info> {
             album: text("xesam:album"),
             art_url: Some(text("mpris:artUrl")).filter(|s| !s.is_empty()),
             duration: md.get("mpris:length").and_then(micros).unwrap_or(0) as f64 / 1e6,
-            position: p.get_property::<i64>("Position").unwrap_or(0) as f64 / 1e6,
+            position: player.get_property::<i64>("Position").await.unwrap_or(0) as f64 / 1e6,
         };
         best = Some((rank, info));
     }
@@ -344,22 +355,18 @@ fn load_cover(url: &str) -> Option<Cover> {
 
 /// The body of `url`, when the server answers with a success status in time and within [`MAX_COVER_BYTES`].
 fn download(url: &str) -> Option<Vec<u8>> {
-    use std::io::Read;
-    let response = attohttpc::get(url).connect_timeout(FETCH_TIMEOUT).read_timeout(FETCH_TIMEOUT).send();
-    let (status, _, reader) = match response {
-        Ok(r) => r.split(),
-        Err(e) => {
-            log::debug!("cover {url}: {e}");
-            return None;
-        }
-    };
-    if !status.is_success() {
-        log::debug!("cover {url}: {status}");
-        return None;
-    }
-    let mut body = Vec::new();
-    reader.take(MAX_COVER_BYTES + 1).read_to_end(&mut body).ok()?;
-    (body.len() as u64 <= MAX_COVER_BYTES).then_some(body)
+    use ureq::tls::TlsConfig;
+    // rustls prefers AWS-LC for its post-quantum algorithms, which album covers can do without
+    #[expect(deprecated)]
+    let crypto = Arc::new(rustls::crypto::ring::default_provider());
+    let agent = ureq::Agent::config_builder()
+        .timeout_connect(Some(FETCH_TIMEOUT))
+        .timeout_per_read(Some(FETCH_TIMEOUT))
+        .tls_config(TlsConfig::builder().unversioned_rustls_crypto_provider(crypto).build())
+        .build()
+        .new_agent();
+    let body = agent.get(url).call().and_then(|mut r| r.body_mut().with_config().limit(MAX_COVER_BYTES).read_to_vec());
+    body.inspect_err(|e| log::debug!("cover {url}: {e}")).ok()
 }
 
 #[cfg(test)]

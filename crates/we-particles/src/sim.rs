@@ -2,7 +2,7 @@ use crate::def::*;
 use crate::perlin::Field;
 use glam::{Vec2, Vec3};
 use rand::rngs::SmallRng;
-use rand::{Rng, SeedableRng};
+use rand::{RngExt, SeedableRng};
 use std::f32::consts::{PI, TAU};
 use std::time::Instant;
 
@@ -292,7 +292,7 @@ impl System {
                 let (t0, t1) = (self.time, self.time + dt + 1e-4);
                 for &(_, a) in at.iter().filter(|(t, _)| *t > t0 && *t <= t1) {
                     for e in &emitters {
-                        if probability < 1.0 && self.rng.gen::<f32>() >= probability {
+                        if probability < 1.0 && self.rng.random::<f32>() >= probability {
                             continue;
                         }
                         // the emitter's rate is the number of particles per event
@@ -399,7 +399,7 @@ impl System {
                 let lp = p.life_pos();
                 if randomframe {
                     if p.frame < 0.0 {
-                        p.frame = self.rng.gen_range(0..sheet.frames.max(1)) as f32;
+                        p.frame = self.rng.random_range(0..sheet.frames.max(1)) as f32;
                     }
                 } else if once {
                     p.frame = (lp * frames * seq).min(frames - 1.0);
@@ -570,7 +570,7 @@ impl System {
                 let mut r = Vec3::ZERO;
                 for a in 0..3 {
                     let mut d = rand_range(&mut self.rng, e.distance_min[a], e.distance_max[a]);
-                    if self.rng.gen::<f32>() < 0.5 {
+                    if self.rng.random::<f32>() < 0.5 {
                         d = -d;
                     }
                     r[a] = d;
@@ -581,12 +581,12 @@ impl System {
                 let (mn, mx) = (e.distance_min.x, e.distance_max.x);
                 let perspective = self.def.flags & 4 != 0;
                 let mut r = if !perspective {
-                    let ang = self.rng.gen_range(0.0..TAU);
+                    let ang = self.rng.random_range(0.0..TAU);
                     let rad = rand_range(&mut self.rng, mn * mn, mx * mx).sqrt();
                     Vec3::new(rad * ang.cos(), rad * ang.sin(), rand_range(&mut self.rng, -mx, mx))
                 } else {
-                    let th = self.rng.gen_range(0.0..TAU);
-                    let ct: f32 = self.rng.gen_range(-1.0..=1.0);
+                    let th = self.rng.random_range(0.0..TAU);
+                    let ct: f32 = self.rng.random_range(-1.0..=1.0);
                     let st = (1.0 - ct * ct).sqrt();
                     let rad = rand_range(&mut self.rng, mn.powi(3), mx.powi(3)).cbrt();
                     Vec3::new(st * th.cos(), st * th.sin(), ct) * rad
@@ -642,7 +642,7 @@ impl System {
                 p.initial.lifetime = p.lifetime;
             }
             Initializer::SizeRandom { min, max, exponent } => {
-                let t: f32 = self.rng.gen::<f32>().powf(*exponent);
+                let t: f32 = self.rng.random::<f32>().powf(*exponent);
                 p.size = (min + t * (max - min)) * ov.size / 2.0;
                 p.initial.size = p.size;
             }
@@ -665,7 +665,7 @@ impl System {
             Initializer::AngularVelocityRandom { min, max, exponent } => {
                 let mut r = Vec3::ZERO;
                 for a in 0..3 {
-                    let t: f32 = self.rng.gen::<f32>().powf(*exponent);
+                    let t: f32 = self.rng.random::<f32>().powf(*exponent);
                     r[a] = min[a] + t * (max[a] - min[a]);
                 }
                 p.angular_velocity = r * ov.speed;
@@ -856,9 +856,9 @@ fn rand_range(rng: &mut SmallRng, a: f32, b: f32) -> f32 {
     if (b - a).abs() < f32::EPSILON {
         a
     } else if a < b {
-        rng.gen_range(a..b)
+        rng.random_range(a..b)
     } else {
-        rng.gen_range(b..a)
+        rng.random_range(b..a)
     }
 }
 

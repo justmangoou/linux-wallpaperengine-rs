@@ -3,6 +3,7 @@
 //! upstream's `CScene`/`CImage::setup`/`setupPasses`, minus any GPU calls.
 
 use crate::textures::TextureStore;
+use glam::camera::rh::{proj::opengl, view::look_at_mat4};
 use glam::{Mat4, Vec2, Vec3};
 use std::collections::BTreeMap;
 use we_scene::*;
@@ -339,8 +340,8 @@ pub fn build(scene: &Scene, tex: &mut TextureStore, opts: &PlanOptions) -> Scene
     let nearz = cam.nearz.resolve(props).as_f32();
     let farz = cam.farz.resolve(props).as_f32();
     let eye = Vec3::from(cam.eye);
-    let proj = Mat4::orthographic_rh_gl(-width / 2.0, width / 2.0, -height / 2.0, height / 2.0, nearz, farz) * Mat4::from_translation(eye);
-    let lookat = Mat4::look_at_rh(eye, Vec3::from(cam.center), Vec3::from(cam.up));
+    let proj = opengl::orthographic(-width / 2.0, width / 2.0, -height / 2.0, height / 2.0, nearz, farz) * Mat4::from_translation(eye);
+    let lookat = look_at_mat4(eye, Vec3::from(cam.center), Vec3::from(cam.up));
     let mvp_screen = proj * lookat;
 
     let mut images = vec![];
@@ -665,7 +666,7 @@ fn plan_image(
     let copy_pos = [[x0, y1, 0.0], [x0, y0, 0.0], [x1, y1, 0.0], [x1, y1, 0.0], [x0, y0, 0.0], [x1, y0, 0.0]];
 
     let texture_flags = tinfo.as_ref().map(|t| t.flags).unwrap_or(0);
-    let mvp_copy = if model.passthrough { mvp_screen } else { Mat4::orthographic_rh_gl(0.0, size.x, 0.0, size.y, -1.0, 1.0) };
+    let mvp_copy = if model.passthrough { mvp_screen } else { opengl::orthographic(0.0, size.x, 0.0, size.y, -1.0, 1.0) };
 
     let composite_a = format!("_rt_imageLayerComposite_{}_a", o.id);
     let composite_b = format!("_rt_imageLayerComposite_{}_b", o.id);

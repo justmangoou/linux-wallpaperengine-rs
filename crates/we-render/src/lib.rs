@@ -17,6 +17,7 @@ pub use present::Presenter;
 pub use we_script::CursorKind;
 
 use ash::vk;
+use glam::camera::rh::proj::opengl;
 use glam::{Mat4, Vec2};
 use gpu::*;
 use plan::*;
@@ -1637,7 +1638,7 @@ impl<'c> Renderer<'c> {
             alpha: prepared.alpha.unwrap_or(image.alpha),
             color: prepared.color.unwrap_or(image.color),
             mvp,
-            model: Mat4::orthographic_rh_gl(0.0, image.size.x, 0.0, image.size.y, -1.0, 1.0),
+            model: opengl::orthographic(0.0, image.size.x, 0.0, image.size.y, -1.0, 1.0),
             scene_size: Vec2::new(self.plan.width as f32, self.plan.height as f32),
             tex_res,
             extra: vec![],

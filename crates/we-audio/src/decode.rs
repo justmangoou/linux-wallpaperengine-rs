@@ -8,13 +8,12 @@ use std::fs::File;
 use std::io::{Cursor, Read, Seek, SeekFrom};
 use std::os::unix::fs::FileExt;
 use std::sync::Arc;
-use symphonia::core::audio::SampleBuffer;
-use symphonia::core::codecs::{Decoder, DecoderOptions, CODEC_TYPE_NULL};
+use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
 use symphonia::core::errors::Error;
-use symphonia::core::formats::{FormatOptions, FormatReader};
+use symphonia::core::formats::probe::Hint;
+use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
-use symphonia::core::probe::Hint;
 
 /// Where the bytes of a sound come from.
 #[derive(Clone)]
@@ -156,10 +155,12 @@ impl Resampling {
 pub struct Source {
     data: Data,
     format: Box<dyn FormatReader>,
-    decoder: Box<dyn Decoder>,
+    decoder: Box<dyn AudioDecoder>,
     track: u32,
     /// Sample rate of the file.
     pub rate: u32,
+    /// The decoded packet, interleaved as the file's channels are (kept to reuse its memory).
+    samples: Vec<f32>,
     frames: Vec<[f32; 2]>,
     pos: usize,
     /// Set when the frames are handed out at another rate than the file's.
@@ -172,16 +173,16 @@ impl Source {
     /// A source that hands out the file's frames at the file's own rate.
     pub fn open(data: Data) -> Result<Self, String> {
         let stream = MediaSourceStream::new(data.reader(), Default::default());
-        let probed = symphonia::default::get_probe()
-            .format(&Hint::new(), stream, &FormatOptions::default(), &MetadataOptions::default())
+        let format = symphonia::default::get_probe()
+            .probe(&Hint::new(), stream, FormatOptions::default(), MetadataOptions::default())
             .map_err(|e| format!("unrecognised audio: {e}"))?;
-        let format = probed.format;
-        let track = format.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL).ok_or("no audio track")?;
-        let (id, rate) = (track.id, track.codec_params.sample_rate.ok_or("unknown sample rate")?);
+        let track = format.default_track(TrackType::Audio).ok_or("no audio track")?;
+        let params = track.codec_params.as_ref().and_then(|p| p.audio()).ok_or("unknown audio codec")?;
+        let (id, rate) = (track.id, params.sample_rate.ok_or("unknown sample rate")?);
         let decoder = symphonia::default::get_codecs()
-            .make(&track.codec_params, &DecoderOptions::default())
+            .make_audio_decoder(params, &AudioDecoderOptions::default())
             .map_err(|e| format!("unsupported codec: {e}"))?;
-        Ok(Self { data, format, decoder, track: id, rate, frames: vec![], pos: 0, resampler: None, looping: false })
+        Ok(Self { data, format, decoder, track: id, rate, samples: vec![], frames: vec![], pos: 0, resampler: None, looping: false })
     }
 
     /// A source whose frames come out at `rate` (resampled when the file's rate differs). With `looping` it never
@@ -300,21 +301,19 @@ impl Source {
     fn refill(&mut self) -> Option<()> {
         loop {
             let packet = match self.format.next_packet() {
-                Ok(p) => p,
-                Err(_) => return None,
+                Ok(Some(p)) => p,
+                Ok(None) | Err(_) => return None,
             };
-            if packet.track_id() != self.track {
+            if packet.track_id != self.track {
                 continue;
             }
             match self.decoder.decode(&packet) {
                 Ok(decoded) => {
-                    let spec = *decoded.spec();
-                    let ch = spec.channels.count().max(1);
-                    let mut buf = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
-                    buf.copy_interleaved_ref(decoded);
+                    let channels = decoded.spec().channels().count().max(1);
+                    decoded.copy_to_vec_interleaved(&mut self.samples);
                     self.frames.clear();
                     self.pos = 0;
-                    self.frames.extend(buf.samples().chunks_exact(ch).map(|c| [c[0], if ch > 1 { c[1] } else { c[0] }]));
+                    self.frames.extend(self.samples.chunks_exact(channels).map(|c| [c[0], if channels > 1 { c[1] } else { c[0] }]));
                     if !self.frames.is_empty() {
                         return Some(());
                     }
