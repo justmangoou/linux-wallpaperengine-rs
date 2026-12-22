@@ -124,7 +124,8 @@ renderer per output. One thread runs the event loop for all monitors.
 * **Unplugging:** the compositor closes the surface, or Vulkan reports `ERROR_SURFACE_LOST_KHR` first. Handle both. We
   retry once a second until the output is back. The Wayland socket can be full meanwhile; that is not an error.
 * **Pausing:** an output under a fullscreen window stops drawing, its clock stops and its renderer is dropped
-  (`--no-unload-on-pause` keeps it).
+  (`--no-unload-on-pause` keeps it). Once nothing is allocated the memory allocator is replaced too, or its empty
+  blocks (about 320 MiB) would stay reserved.
 * **Spanning:** the outputs of a `--screen-span` share one renderer and one canvas, as big as their bounding box. The
   first one owns the playlist and properties. They reload together.
 * **Properties:** `set-property` writes `<config dir>/linux-wallpaperengine-rs/properties/<id>.json`, checked once a

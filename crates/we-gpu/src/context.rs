@@ -196,14 +196,7 @@ impl Context {
         };
         let queue = unsafe { device.get_device_queue(queue_family, 0) };
 
-        let allocator = Allocator::new(&AllocatorCreateDesc {
-            instance: instance.clone(),
-            device: device.clone(),
-            physical_device: physical,
-            debug_settings: Default::default(),
-            buffer_device_address: false,
-            allocation_sizes: AllocationSizes::default(),
-        })?;
+        let allocator = new_allocator(&instance, &device, physical)?;
 
         Ok(Self {
             entry,
@@ -221,6 +214,22 @@ impl Context {
         })
     }
 
+    /// Give the allocator's memory blocks back to the driver, if nothing is allocated from them. The allocator keeps one
+    /// empty block of each memory type for reuse (hundreds of MiB), which would otherwise stay taken while every output
+    /// is paused.
+    pub fn release_unused_memory(&self) -> Result<()> {
+        let mut allocator = self.allocator.lock().unwrap();
+        let unused = allocator.as_ref().is_some_and(|a| {
+            let report = a.generate_report();
+            report.total_allocated_bytes == 0 && report.total_capacity_bytes > 0
+        });
+        if unused {
+            // replacing the allocator drops the old one, which frees its blocks
+            *allocator = Some(new_allocator(&self.instance, &self.device, self.physical)?);
+        }
+        Ok(())
+    }
+
     /// Validation errors reported so far (always 0 when the layer is off).
     pub fn validation_errors(&self) -> u32 {
         self.counters.errors.load(Ordering::Relaxed)
@@ -235,6 +244,17 @@ impl Context {
     pub fn validation_enabled(&self) -> bool {
         self.debug.is_some()
     }
+}
+
+fn new_allocator(instance: &ash::Instance, device: &ash::Device, physical: vk::PhysicalDevice) -> Result<Allocator> {
+    Ok(Allocator::new(&AllocatorCreateDesc {
+        instance: instance.clone(),
+        device: device.clone(),
+        physical_device: physical,
+        debug_settings: Default::default(),
+        buffer_device_address: false,
+        allocation_sizes: AllocationSizes::default(),
+    })?)
 }
 
 impl Drop for Context {

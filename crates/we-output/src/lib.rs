@@ -645,6 +645,7 @@ pub fn run<'c>(
                 l.paused_at = Some(now);
                 if cfg.pause.unload {
                     l.finish();
+                    ctx.release_unused_memory()?;
                 }
                 paused(i, true);
             } else if !s.paused && l.paused_at.is_some() {
