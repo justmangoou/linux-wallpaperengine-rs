@@ -18,7 +18,7 @@ fn clear_and_readback_with_validation() {
     let ok = |p: &[u8]| p[0] == 255 && (127..=128).contains(&p[1]) && p[2] == 0 && p[3] == 255;
     assert!(px.chunks(4).all(ok), "unexpected pixel {:?}", &px[..4]);
     drop(t);
-    // pausing gives the memory back to the driver, and the context stays usable
+    // an emptied allocator gives its memory back to the driver, and the context stays usable
     let reserved = || ctx.allocator.lock().unwrap().as_ref().unwrap().generate_report().total_capacity_bytes;
     assert!(reserved() > 0);
     ctx.release_unused_memory().unwrap();

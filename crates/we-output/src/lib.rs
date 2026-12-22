@@ -330,6 +330,8 @@ impl App {
                 paused: false,
                 pointer: Pointer::default(),
             });
+            // a fullscreen window may already cover the new surface
+            self.toplevels.dirty = true;
         }
     }
 
@@ -606,6 +608,8 @@ pub fn run<'c>(
             if app.slots[i].surf.as_ref().is_some_and(|s| s.closed) {
                 if let Some(mut l) = live[i].take() {
                     l.finish();
+                    // the other outputs may all be paused, and then nothing else would release the memory
+                    ctx.release_unused_memory()?;
                 }
                 app.slots[i].surf = None;
                 app.slots[i].retry_at = Some(now + Duration::from_secs(1));
