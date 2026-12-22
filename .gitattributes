@@ -1,0 +1,17 @@
+# Normalise line endings: text in the repository is LF, whatever the checkout platform.
+* text=auto eol=lf
+
+# Binary files (goldens and other images are built locally and git-ignored, but never diff or merge them as text).
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.tex binary
+*.pkg binary
+*.spv binary
+
+# Generated: hide from diffs and language statistics.
+Cargo.lock -diff linguist-generated
+packaging/aur/.SRCINFO linguist-generated
+
+# The build recipe is shell, GitHub does not guess that from the name.
+packaging/aur/PKGBUILD linguist-language=Shell

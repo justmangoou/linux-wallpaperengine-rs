@@ -1,0 +1,17 @@
+[package]
+name = "we-output"
+description = "Wayland window / wlr-layer-shell background surface with a Vulkan swapchain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+we-gpu.workspace = true
+
+ash.workspace = true
+anyhow.workspace = true
+log.workspace = true
+smithay-client-toolkit.workspace = true
+wayland-backend.workspace = true
+rustix.workspace = true

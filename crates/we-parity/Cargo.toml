@@ -1,0 +1,19 @@
+[package]
+name = "we-parity"
+description = "Upstream-vs-ours comparison harness: screenshots, structure dumps, resource bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+we-formats.workspace = true
+we-scene.workspace = true
+
+anyhow.workspace = true
+clap.workspace = true
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+image-compare.workspace = true
+procfs.workspace = true

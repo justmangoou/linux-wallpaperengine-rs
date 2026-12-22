@@ -1,0 +1,28 @@
+[package]
+name = "we-render"
+description = "Scene planner and Vulkan renderer: images, effects, particles, text, puppets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+we-audio.workspace = true
+we-particles.workspace = true
+we-formats.workspace = true
+we-scene.workspace = true
+we-gpu.workspace = true
+we-media.workspace = true
+we-shader.workspace = true
+we-script.workspace = true
+we-video.workspace = true
+
+ash.workspace = true
+gpu-allocator.workspace = true
+glam.workspace = true
+image.workspace = true
+serde_json.workspace = true
+log.workspace = true
+fontdue.workspace = true
+
+[dev-dependencies]

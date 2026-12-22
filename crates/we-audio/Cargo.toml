@@ -1,0 +1,16 @@
+[package]
+name = "we-audio"
+description = "Sound playback, audio-reactive spectrum and auto-mute through PulseAudio/PipeWire"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+libpulse-binding.workspace = true
+libpulse-simple-binding.workspace = true
+log.workspace = true
+rand.workspace = true
+realfft.workspace = true
+rubato.workspace = true
+symphonia.workspace = true

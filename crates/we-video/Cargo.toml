@@ -1,0 +1,9 @@
+[package]
+name = "we-video"
+description = "Decodes video wallpapers to RGBA frames through the ffmpeg command line tool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]

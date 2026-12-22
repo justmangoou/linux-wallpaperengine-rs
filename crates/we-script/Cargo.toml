@@ -1,0 +1,12 @@
+[package]
+name = "we-script"
+description = "Wallpaper Engine scene scripts (ES modules) on QuickJS"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rquickjs.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

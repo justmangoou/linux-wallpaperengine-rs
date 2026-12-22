@@ -1,0 +1,33 @@
+[package]
+name = "we-cli"
+description = "linux-wallpaperengine-rs command line"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "linux-wallpaperengine-rs"
+path = "src/main.rs"
+
+[dependencies]
+we-formats.workspace = true
+we-gpu.workspace = true
+we-scene.workspace = true
+we-render.workspace = true
+we-audio.workspace = true
+we-media.workspace = true
+we-output.workspace = true
+we-particles.workspace = true
+we-shader.workspace = true
+
+dirs.workspace = true
+env_logger.workspace = true
+libc.workspace = true
+log.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+ash.workspace = true
+image.workspace = true
+rand.workspace = true
+serde_json.workspace = true

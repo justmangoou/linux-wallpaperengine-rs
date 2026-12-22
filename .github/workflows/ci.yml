@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: fmt + clippy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build python3 g++ pkg-config \
+            libwayland-dev libxkbcommon-dev libvulkan-dev libpulse-dev
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets
+
+  test:
+    name: test (lavapipe + validation layers)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: System packages
+        run: |
+          sudo apt-get update
+          # shaderc is built from source by the shaderc crate, hence the C++ toolchain
+          sudo apt-get install -y --no-install-recommends cmake ninja-build python3 g++ pkg-config \
+            libwayland-dev libxkbcommon-dev libvulkan-dev libpulse-dev \
+            mesa-vulkan-drivers libvulkan1 vulkan-validationlayers
+      - uses: Swatinem/rust-cache@v2
+      - name: Vulkan sanity (software rasteriser)
+        run: |
+          echo "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json" >> "$GITHUB_ENV"
+      - name: Build
+        run: cargo build --workspace --all-targets
+      # Corpus tests skip themselves when no Wallpaper Engine content is installed; GPU tests run on
+      # lavapipe and fail on any validation message.
+      - name: Test
+        run: cargo test --workspace

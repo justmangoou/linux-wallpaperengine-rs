@@ -1,0 +1,54 @@
+# Maintainer: Tuan Nguyen <contact@justmangoou.dev>
+#
+# Builds the latest commit of linux-wallpaperengine-rs.
+
+pkgname=linux-wallpaperengine-rs-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Play Wallpaper Engine scene wallpapers on Wayland with Vulkan (Rust rewrite of linux-wallpaperengine)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/justmangoou/linux-wallpaperengine-rs'
+license=('GPL-3.0-only')
+depends=('gcc-libs' 'glibc' 'libpulse' 'shaderc' 'vulkan-icd-loader' 'wayland')
+makedepends=('cargo' 'cmake' 'git' 'pkgconf')
+optdepends=(
+  'pipewire-pulse: sound with PipeWire'
+  'vulkan-validation-layers: Vulkan validation for development (--validate)'
+)
+provides=('linux-wallpaperengine-rs')
+conflicts=('linux-wallpaperengine' 'linux-wallpaperengine-git' 'linux-wallpaperengine-rs')
+# The Rust profile already does LTO; makepkg's C/C++ LTO flags only get in the way.
+options=('!lto')
+source=("$pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  local version
+  version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+  printf '%s.r%s.g%s' "$version" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+prepare() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$pkgname"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release -p we-cli
+}
+
+# The unit tests that render need a Vulkan device, which a clean chroot does not have, so there is no check().
+
+package() {
+  cd "$pkgname"
+  install -Dm755 target/release/linux-wallpaperengine-rs "$pkgdir/usr/bin/linux-wallpaperengine-rs"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 docs/architecture.md "$pkgdir/usr/share/doc/$pkgname/architecture.md"
+  install -Dm644 docs/differences-from-upstream.md "$pkgdir/usr/share/doc/$pkgname/differences-from-upstream.md"
+}
