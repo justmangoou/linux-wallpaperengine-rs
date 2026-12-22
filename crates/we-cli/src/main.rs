@@ -50,7 +50,7 @@ enum ModeArg {
 #[derive(Subcommand)]
 enum Cmd {
     /// Print project.json basics and the file list of its package.
-    Info { dir: PathBuf },
+    Info { id_or_path: String },
     /// List the files in a .pkg.
     PkgLs { pkg: PathBuf },
     /// Extract one file from a .pkg to stdout.
@@ -175,7 +175,7 @@ struct RunArgs {
 
 fn run_cmd(cmd: Cmd) -> Result<()> {
     match cmd {
-        Cmd::Info { dir } => info(&dir)?,
+        Cmd::Info { id_or_path } => info(&id_or_path)?,
         Cmd::PkgLs { pkg } => {
             for e in Package::open(pkg)?.entries {
                 println!("{:>10}  {}", e.length, e.name);
@@ -205,10 +205,11 @@ fn run_cmd(cmd: Cmd) -> Result<()> {
     Ok(())
 }
 
-fn info(dir: &Path) -> Result<()> {
+fn info(id_or_path: &str) -> Result<()> {
+    let dir = we_scene::resolve_project(id_or_path).context("wallpaper not found")?;
     let p = Project::load(dir.join("project.json"))?;
     println!("title: {}\ntype:  {}\nfile:  {}", p.title.unwrap_or_default(), p.kind.unwrap_or_default(), p.file.unwrap_or_default());
-    if let Some(pkg) = std::fs::read_dir(dir)?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "pkg")) {
+    if let Some(pkg) = std::fs::read_dir(&dir)?.flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|e| e == "pkg")) {
         let pkg = Package::open(&pkg)?;
         println!("package: {} ({} files)", pkg.version, pkg.entries.len());
     }
