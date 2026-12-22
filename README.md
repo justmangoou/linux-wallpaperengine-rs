@@ -1,105 +1,95 @@
 # linux-wallpaperengine-rs
 
-> **Based on [Almamu/linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine) by [Almamu](https://github.com/Almamu).**
-> This is a learning and testing project: a from-scratch rewrite in Rust and Vulkan, checked against the original
-> (called "upstream" below). Almamu and the upstream contributors did the hard work of reverse engineering Wallpaper
-> Engine's file formats and rendering, and all credit for that is theirs. If you just want live wallpapers on Linux,
-> use the original project.
+> [!IMPORTANT]
+> **Try [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine) first.** It's the original and better
+> tested. This is a learning project.
 
-Play [Wallpaper Engine](https://store.steampowered.com/app/431960/) **scene** wallpapers on Wayland, in a window or as
-your desktop background (wlr-layer-shell). You need your own copy of Wallpaper Engine on Steam: its assets and the
-wallpapers you subscribed to are read from there. No Wallpaper Engine content is included in this repository.
+This is a rewrite of it in Rust and Vulkan. [Almamu](https://github.com/Almamu) and the upstream contributors reverse
+engineered Wallpaper Engine's file formats and rendering; all credit for that is theirs.
 
-Web wallpapers don't work yet, and there is no X11 support. See [What is left](#what-is-left).
+Play [Wallpaper Engine](https://store.steampowered.com/app/431960/) scene and video wallpapers on Wayland, in a window
+or as your desktop background. No Wallpaper Engine content is included in this repository.
 
 ## Features
 
-* Scene wallpapers with multi-pass effects, particles, text, skinned puppets, scripts and mouse parallax, and video
-  wallpapers (decoded by `ffmpeg`, which then has to be in `PATH`; the sound plays too).
-* One wallpaper per monitor, the same one on several, or one spread across several (`--screen-span`). Monitors can be
-  plugged and unplugged while it runs, and playlists work.
-* Pauses on a monitor that a fullscreen window covers, and gives that monitor's GPU memory back.
-* Scene sounds, spectrum data for shaders and scripts, auto-mute while another application plays sound (PulseAudio or
-  PipeWire), and cover art from the current track (MPRIS).
-* User properties can be changed while a wallpaper runs (`set-property`).
+* Scene and video wallpapers
+* Effects, particles, text, puppets, scripts and mouse parallax
+* Sound, audio visualisers and auto-mute
+* Multiple monitors and screen spanning
+* Playlists and live property changes
+* Media cover art (MPRIS)
+* Pauses behind fullscreen windows
 
 ## Requirements
 
-* A Wayland compositor. Background mode needs `wlr-layer-shell` (Hyprland, Sway, niri, KDE Plasma, COSMIC and others
-  have it; GNOME does not, but the window mode works).
-* A Vulkan 1.3 driver (Mesa or NVIDIA).
-* A PulseAudio or PipeWire (`pipewire-pulse`) server, if you want sound.
-* `ffmpeg` (with `ffprobe`) in `PATH`, for video wallpapers.
-* Wallpaper Engine installed through Steam.
+* Wayland (background mode needs `wlr-layer-shell`, which GNOME lacks)
+* A GPU with Vulkan 1.3; there is no OpenGL fallback (check with `vulkaninfo --summary`)
+* Wallpaper Engine installed through Steam
+* PulseAudio or PipeWire, for sound
+* `ffmpeg` and `ffprobe`, for video wallpapers
 
-To build it you also need Rust (stable), `shaderc`, the Vulkan loader and the PulseAudio client library with its
-headers. The Vulkan validation layers are optional and only for development.
-
-| Distribution | Packages |
-|---|---|
-| Arch | `rust shaderc vulkan-icd-loader libpulse wayland` (optional: `vulkan-validation-layers`) |
-| Debian / Ubuntu | `cargo libshaderc-dev libvulkan-dev libpulse-dev libwayland-dev pkg-config cmake` |
-| Fedora | `cargo cmake pkgconf-pkg-config libshaderc-devel vulkan-loader-devel pulseaudio-libs-devel wayland-devel` |
-
-The package names for other distributions and versions may differ.
+## Installation
 
 ### Arch Linux
 
-A `PKGBUILD` lives in [packaging/aur](packaging/aur). It builds the latest source:
-
 ```bash
-cd packaging/aur
+git clone https://github.com/justmangoou/linux-wallpaperengine-rs
+cd linux-wallpaperengine-rs/packaging/aur
 makepkg -si
 ```
 
-## Getting started
+The package takes the original's place: it also installs a `linux-wallpaperengine` command, and you can't have both
+packages installed.
 
-### Where the assets are
+### From source
 
-Wallpaper Engine's `assets` folder and the wallpapers are found in your Steam libraries, in
-`~/.steam/steam`, `~/.local/share/Steam`, the Flatpak (`~/.var/app/com.valvesoftware.Steam/.local/share/Steam`) and
-the Snap (`~/snap/steam/common/.local/share/Steam`) locations:
+Install the build dependencies:
 
-* assets: `steamapps/common/wallpaper_engine/assets`
-* wallpapers: `steamapps/workshop/content/431960/<id>`
+| Distribution | Packages |
+|---|---|
+| Arch | `rust cmake pkgconf shaderc vulkan-icd-loader libpulse wayland` |
+| Debian / Ubuntu | `g++ libshaderc-dev libvulkan-dev libpulse-dev libwayland-dev pkg-config cmake` |
+| Fedora | `cargo cmake pkgconf-pkg-config libshaderc-devel vulkan-loader-devel pulseaudio-libs-devel wayland-devel` |
 
-If yours is somewhere else, give the assets folder with `--assets-dir <path>` and the wallpaper by its directory
-instead of its id.
+You also need Rust 1.90 or newer. If your distribution's is older, use [rustup](https://rustup.rs).
 
-### Build
+Then build:
 
 ```bash
+git clone https://github.com/justmangoou/linux-wallpaperengine-rs
+cd linux-wallpaperengine-rs
 cargo build --release
 ```
 
-The program is `target/release/linux-wallpaperengine-rs`. Below, `lwe` stands for it.
+The program is `target/release/linux-wallpaperengine-rs`; copy it to a folder in your `PATH`.
 
-### Run
+## Usage
 
-A wallpaper is named by its workshop id (the number in the Steam workshop URL) or by its directory.
-
-```bash
-lwe run 1234567890                          # in a Wayland window
-lwe run 1234567890 --mode layer --output DP-1 --fps 30   # as the wallpaper of one monitor
-lwe outputs                                 # connector names of your monitors
-lwe info 1234567890                         # what is in the project
-lwe screenshot 1234567890 out.png --width 1920 --height 1080
-```
-
-The command line of upstream also works: when the first argument is not a subcommand, the arguments are read the
-way upstream reads them.
+Name a wallpaper by its workshop id (the number in its Steam workshop URL) or by its folder.
 
 ```bash
-lwe --screen-root DP-1 --bg 1234567890 --fps 24 --volume 0
-lwe --screen-root DP-1 --bg 1234567890 --screen-root HDMI-A-1 --bg 2345678901   # one wallpaper per monitor
-lwe --screen-root DP-1 --screen-root HDMI-A-1 1234567890                         # the same on both
-lwe --screen-span DP-1,HDMI-A-1 --bg 1234567890 --scaling fill                   # one wallpaper across both
+linux-wallpaperengine-rs run 1234567890                      # in a window
+linux-wallpaperengine-rs --screen-root DP-1 --bg 1234567890  # as the background of a monitor
+linux-wallpaperengine-rs outputs                             # list your monitors
+linux-wallpaperengine-rs set-property 1234567890 snow=false  # save a wallpaper's property
 ```
 
-As in upstream, the order matters: `--bg`, `--scaling`, `--clamp` and `--playlist` apply to the `--screen-root` or
-`--screen-span` that came before them. If you name a monitor that isn't connected yet, its wallpaper appears when it is.
+To start it at login, add the background command to your compositor's config, for example in Sway:
+
+```
+exec linux-wallpaperengine-rs --screen-root DP-1 --bg 1234567890
+```
+
+Multiple monitors, as in the original:
+
+```bash
+linux-wallpaperengine-rs --screen-root DP-1 --bg 1234567890 --screen-root HDMI-A-1 --bg 2345678901  # one each
+linux-wallpaperengine-rs --screen-span DP-1,HDMI-A-1 --bg 1234567890  # one across both
+```
 
 ### Options
+
+These follow the original's command line. `run --help` lists the options of `run`.
 
 | Option | What it does |
 |---|---|
@@ -125,83 +115,38 @@ As in upstream, the order matters: `--bg`, `--scaling`, `--clamp` and `--playlis
 | `--fullscreen-pause-only-active` | Only pause for the fullscreen window that has focus |
 | `--fullscreen-pause-ignore-appid <id>` | Don't pause for fullscreen windows of this application |
 | `--screenshot <file>` | Render one frame to a file and quit (`--screenshot-delay <frames>` waits first) |
-| `--disable-fast-noise` | Use the slower particle noise, see below |
+| `--disable-fast-noise` | Use the original particle noise, which needs about twice the CPU in scenes with many particles |
 | `--hwdec <name>` | Hardware decoding for video wallpapers, handed to ffmpeg as `-hwaccel` (default `auto`; `no` decodes in software) |
-| `--render-debug`, `--window` | Accepted for compatibility, no effect |
+| `--window <XxYxWxH>` | Size of the window when no monitor is named (the position is ignored) |
+| `--render-debug <value>` | Leave out parts of a scene: `base-only`, `object=<id>`, `skip-object=<id>`, `skip-effect=<id>` |
 
-`lwe run --help` lists the options of the `run` subcommand (`--render-scale`, `--gpu`, `--validate` and so on).
+## Troubleshooting
 
-### User properties
+* **Doesn't start:** check that `vulkaninfo --summary` lists a device with Vulkan 1.3. With two GPUs,
+  set `WE_GPU=nvidia` (part of the GPU's name) to pick one.
+* **Wallpaper not found:** only the usual Steam folders are searched (native, Flatpak, Snap). For a library elsewhere,
+  give the wallpaper's folder instead of its id, and Wallpaper Engine's `assets` folder with `--assets-dir`.
+* **Black or half-drawn wallpaper:** run with `RUST_LOG=warn` and look for shader or texture messages.
+* **No sound:** check that PulseAudio or PipeWire is running. The default volume is low (15 of 128).
 
-```bash
-lwe set-property 1234567890                    # list the properties saved for a wallpaper
-lwe set-property 1234567890 snow=false bloom=0 # save values; a running wallpaper reloads within about a second
-lwe set-property 1234567890 --reset            # forget them
-```
-
-Values are kept in `~/.config/linux-wallpaperengine-rs/properties/<id>.json`; `--set-property` on the command line wins
-over them. A script's `localStorage` is saved per wallpaper in `~/.local/share/linux-wallpaperengine-rs/localstorage/`.
-
-### Particle noise
-
-Particle turbulence uses a cheaper noise than the first reference images were made with. It roughly halves the CPU
-time of scenes with many particles. The particles take slightly different paths, but the motion looks the same.
-`--disable-fast-noise` switches back to the slower noise.
-
-### Troubleshooting
-
-* **"no Vulkan device" or a crash at start:** check that `vulkaninfo --summary` lists a device with Vulkan 1.3. On a
-  machine with two GPUs, `run --gpu <n>` picks one.
-* **The wallpaper isn't found:** run `lwe info <id>`. If it fails, the Steam library is somewhere unusual; pass the
-  directory instead of the id, and `--assets-dir`.
-* **A black or half-drawn wallpaper:** set `RUST_LOG=warn` and look for shader or texture messages. Run it with
-  `WE_DEBUG_VALIDATION=1` and `screenshot` to get Vulkan validation output (needs `vulkan-validation-layers`).
-* **No sound:** a PulseAudio or PipeWire server has to be running. `--volume` defaults to 15 of 128.
-
-The environment variables for debugging are listed in [docs/architecture.md](docs/architecture.md).
+Still stuck? [Open an issue](https://github.com/justmangoou/linux-wallpaperengine-rs/issues) with your compositor, GPU,
+the wallpaper's id and the `RUST_LOG=warn` output.
 
 ## What is left
 
-* **Wayland only.** There is no X11 output; upstream has one. Headless commands (`screenshot`, `info`, ...) work anywhere.
-* **Web wallpapers.** They need CEF, which is a large dependency of its own (upstream has it; it is a build option
-  there). Nothing is drawn for them.
-* **Audio-reactive particles.** `audioprocessingmode` is not implemented (upstream has not either): a `vortex` that
-  sets it does nothing, and other operators run as if it were not set.
-* **Unverified particle features.** The rope and `ropetrail` renderers, the `vortex` operator, child systems and puppet
-  attachments have not been compared with real Wallpaper Engine. No wallpaper in the test corpus uses `ropetrail`; only
-  a synthetic scene tests it.
-
-## Differences from linux-wallpaperengine
-
-Matching upstream is not a goal: where it gets something wrong, this project does it differently. Rendering (shader
-front end, parallax, scaling, particles, caches, resources), audio, playlists, media and the command line are covered in
-[docs/differences-from-upstream.md](docs/differences-from-upstream.md), together with the upstream quirks that only
-matter when testing against it.
+* X11
+* Web wallpapers
+* Audio-reactive particles
+* Finding Steam libraries on other drives
+* Checking rope particles, `vortex`, child systems and puppet attachments against real Wallpaper Engine
 
 ## Development
 
-```bash
-cargo fmt --all && cargo clippy --workspace --all-targets   # CI fails on any diff or warning
-cargo test                                                   # corpus tests skip without Steam content
-cargo run --release -p we-parity -- structure                # scene parser vs upstream's --dump-structure
-cargo run --release -p we-parity -- render-compare --baseline target/parity/golden --min-ssim 0.999
-cargo run --release -p we-parity -- bench <id>               # CPU / RSS / GPU vs upstream
-```
-
-Layout: `crates/` (one crate per concern), `docs/` ([architecture](docs/architecture.md),
-[differences from upstream](docs/differences-from-upstream.md)). Contributors and coding agents: see
-[AGENTS.md](AGENTS.md).
+See [AGENTS.md](AGENTS.md) for the rules and commands, [docs/architecture.md](docs/architecture.md) for how it works and
+[docs/differences-from-upstream.md](docs/differences-from-upstream.md) for where it differs from the original.
 
 ## License
 
-This program is free software: you can redistribute it and/or modify it under the terms of the
-**GNU General Public License, version 3 only** (`GPL-3.0-only`) as published by the Free Software Foundation.
-It is distributed WITHOUT ANY WARRANTY; see [LICENSE](LICENSE) for the full text.
-
-* It is a derivative work of [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine)
-  (GPL-3.0, © Almamu and contributors), whose source was read to learn the formats and rendering model. That is
-  why this project uses the same licence.
-* "Wallpaper Engine" is a trademark of Wallpaper Engine Team / Kristjan Skutta Productions. This project is not
-  affiliated with or endorsed by them or by Valve. Wallpaper content belongs to its authors and is never
-  redistributed here.
-* Third-party Rust crates keep their own licences (mostly MIT / Apache-2.0); `cargo tree` lists them.
+[GPL-3.0-only](LICENSE), as a derivative work of [linux-wallpaperengine](https://github.com/Almamu/linux-wallpaperengine)
+(© Almamu and contributors). "Wallpaper Engine" is a trademark of its owners; this project is not affiliated with or
+endorsed by them or Valve.
