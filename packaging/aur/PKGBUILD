@@ -12,10 +12,11 @@ license=('GPL-3.0-only')
 depends=('gcc-libs' 'glibc' 'libpulse' 'shaderc' 'vulkan-icd-loader' 'wayland')
 makedepends=('cargo' 'cmake' 'git' 'pkgconf')
 optdepends=(
+  'ffmpeg: video wallpapers and video textures'
   'pipewire-pulse: sound with PipeWire'
   'vulkan-validation-layers: Vulkan validation for development (--validate)'
 )
-provides=('linux-wallpaperengine-rs')
+provides=('linux-wallpaperengine' 'linux-wallpaperengine-rs')
 conflicts=('linux-wallpaperengine' 'linux-wallpaperengine-git' 'linux-wallpaperengine-rs')
 # The Rust profile already does LTO; makepkg's C/C++ LTO flags only get in the way.
 options=('!lto')
@@ -48,7 +49,6 @@ package() {
   cd "$pkgname"
   install -Dm755 target/release/linux-wallpaperengine-rs "$pkgdir/usr/bin/linux-wallpaperengine-rs"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
-  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
-  install -Dm644 docs/architecture.md "$pkgdir/usr/share/doc/$pkgname/architecture.md"
-  install -Dm644 docs/differences-from-upstream.md "$pkgdir/usr/share/doc/$pkgname/differences-from-upstream.md"
+  # the name other tools call the original by
+  ln -s linux-wallpaperengine-rs "$pkgdir/usr/bin/linux-wallpaperengine"
 }
