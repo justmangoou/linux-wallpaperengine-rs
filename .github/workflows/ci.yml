@@ -43,11 +43,14 @@ jobs:
           # shaderc is built from source by the shaderc crate, hence the C++ toolchain
           sudo apt-get install -y --no-install-recommends cmake ninja-build python3 g++ pkg-config \
             libwayland-dev libvulkan-dev libpulse-dev \
-            mesa-vulkan-drivers libvulkan1 vulkan-validationlayers
+            mesa-vulkan-drivers libvulkan1 vulkan-validationlayers ffmpeg
       - uses: Swatinem/rust-cache@v2
-      - name: Vulkan sanity (software rasteriser)
+      # without a driver the GPU tests skip and pass, so fail here if the file has moved
+      - name: Use the software rasteriser (lavapipe)
         run: |
-          echo "VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json" >> "$GITHUB_ENV"
+          icd=/usr/share/vulkan/icd.d/lvp_icd.json
+          test -f "$icd"
+          echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
       - name: Build
         run: cargo build --workspace --all-targets
       # Corpus tests skip themselves when no Wallpaper Engine content is installed; GPU tests run on
